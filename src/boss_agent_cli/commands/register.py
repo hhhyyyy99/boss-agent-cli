@@ -3,7 +3,7 @@
 import click
 
 from boss_agent_cli.commands import (
-\treply,
+	reply,
 	ai_cmd,
 	apply,
 	chat,
@@ -74,7 +74,7 @@ def register_candidate_commands(cli: click.Group) -> None:
 	cli.add_command(pipeline.pipeline_cmd, "pipeline")
 	cli.add_command(pipeline.follow_up_cmd, "follow-up")
 	cli.add_command(apply.apply_cmd, "apply")
-\tcli.add_command(reply.reply_cmd, "reply")
+	cli.add_command(reply.reply_cmd, "reply")
 	cli.add_command(shortlist.shortlist_group, "shortlist")
 	cli.add_command(preset.preset_group, "preset")
 	cli.add_command(digest.digest_cmd, "digest")
