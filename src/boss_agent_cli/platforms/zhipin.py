@@ -105,3 +105,6 @@ class BossPlatform(Platform):
 
 	def job_history(self, page: int = 1) -> dict[str, Any]:
 		return self._client.job_history(page)
+
+	def send_message(self, gid: str, security_id: str, text: str) -> dict[str, Any]:
+		return self._client.send_message(gid, security_id, text)

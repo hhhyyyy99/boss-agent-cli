@@ -156,3 +156,7 @@ class Platform(ABC):
 	def friend_list(self, page: int = 1) -> dict[str, Any]:
 		"""沟通列表。平台不支持时抛 NotImplementedError。"""
 		raise NotImplementedError(f"{self.name} platform does not implement friend_list")
+
+	def send_message(self, gid: str, security_id: str, text: str) -> dict[str, Any]:
+		"""向已有会话发送消息。通过 Bridge 通道执行。"""
+		raise NotImplementedError(f"{self.name} platform does not implement send_message")

@@ -78,6 +78,10 @@ endpoints:
     method: GET
     path: "/wapi/zpchat/geek/historyMsg"
     referer: "/web/geek/chat"
+  send_message:
+    method: POST
+    path: "/wapi/zpchat/geek/sendMsg"
+    referer: "/web/geek/chat"
   friend_label_add:
     method: GET
     path: "/wapi/zprelation/friend/label/addMark"

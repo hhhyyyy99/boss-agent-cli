@@ -298,6 +298,92 @@ class BossClient:
 		params = {"securityId": security_id}
 		return self._request("GET", endpoints.GEEK_GET_JOB_URL, params=params)
 
+	def send_message(self, gid: str, security_id: str, text: str) -> dict[str, Any]:
+		"""向已有会话发送文本消息，通过 Bridge 通道执行。
+
+		优先尝试通过 Bridge.fetch_json 调用 send_message API，
+		API 不可用时降级为 Bridge DOM 操作。
+		Bridge 不可用时返回错误。
+		"""
+		from boss_agent_cli.bridge.client import BridgeClient
+		import json as _json
+
+		try:
+			bridge = BridgeClient()
+		except Exception:
+			return {"code": -1, "message": "Bridge 客户端创建失败"}
+
+		if not bridge.is_running():
+			return {"code": -1, "message": "Bridge daemon 未运行，消息发送需要 Bridge 通道"}
+
+		if not bridge.is_extension_connected():
+			return {"code": -1, "message": "Chrome 扩展未连接，消息发送需要 Bridge 通道"}
+
+		# 尝试 API 发送
+		try:
+			result = bridge.fetch_json(
+				endpoints.SEND_MESSAGE_URL,
+				method="POST",
+				data={"gid": gid, "securityId": security_id, "text": text, "type": 1},
+				referer=f"{endpoints.BASE_URL}/web/geek/chat",
+				workspace="boss",
+			)
+			if isinstance(result, dict) and result.get("code") == 0:
+				return result
+		except Exception:
+			pass
+
+		# API 不可用，降级为 DOM 操作
+		return self._send_message_via_dom(bridge, gid, security_id, text)
+
+	def _send_message_via_dom(self, bridge: Any, gid: str, security_id: str, text: str) -> dict[str, Any]:
+		"""通过 Bridge DOM 操作在聊天页面发送消息。"""
+		import json as _json
+
+		chat_url = f"{endpoints.BASE_URL}/web/geek/chat?securityId={security_id}"
+		try:
+			bridge.navigate(chat_url, workspace="boss")
+		except Exception:
+			return {"code": -1, "message": "Bridge 页面导航失败"}
+
+		js = f"""
+			(async () => {{
+				await new Promise(r => setTimeout(r, 2000));
+				const input = document.querySelector('.chat-input') ||
+							  document.querySelector('[contenteditable="true"]') ||
+							  document.querySelector('textarea') ||
+							  document.querySelector('.input-area textarea');
+				if (!input) return {{ ok: false, error: 'chat input not found' }};
+
+				if (input.getAttribute('contenteditable') === 'true') {{
+					input.textContent = {_json.dumps(text)};
+					input.dispatchEvent(new InputEvent('input', {{ bubbles: true }}));
+				}} else {{
+					input.value = {_json.dumps(text)};
+					input.dispatchEvent(new Event('input', {{ bubbles: true }}));
+				}}
+
+				await new Promise(r => setTimeout(r, 500));
+
+				const sendBtn = document.querySelector('.send-btn') ||
+								document.querySelector('button[type="submit"]') ||
+								document.querySelector('.chat-send') ||
+								Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('发送'));
+				if (!sendBtn) return {{ ok: false, error: 'send button not found' }};
+				sendBtn.click();
+				return {{ ok: true }};
+			}})()
+		"""
+		try:
+			dom_result = bridge.evaluate(js, workspace="boss")
+		except Exception:
+			return {"code": -1, "message": "Bridge DOM 操作失败"}
+
+		if isinstance(dom_result, dict) and dom_result.get("ok"):
+			return {"code": 0, "message": "消息已通过 Bridge DOM 发送"}
+		err = dom_result.get("error", "unknown") if isinstance(dom_result, dict) else "unknown"
+		return {"code": -1, "message": f"消息发送失败: {err}"}
+
 	# ── Lifecycle ────────────────────────────────────────────────────
 
 	def close(self) -> None:
